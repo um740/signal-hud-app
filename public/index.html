@@ -1,15 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SIGNAL HUD — 584236815616</title>
+  <title>SIGNAL HUD</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
       --bg: #070b14;
-      --panel: rgba(15, 23, 42, 0.9);
-      --border: rgba(148, 163, 184, 0.2);
+      --panel: rgba(15, 23, 42, 0.94);
+      --border: rgba(148, 163, 184, 0.22);
       --text: #f8fafc;
       --muted: #94a3b8;
       --green: #10b981;
@@ -24,30 +25,36 @@
       margin: 0;
       padding: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
       min-height: 100vh;
+      width: 100vw;
+      overflow: hidden;
       background:
         radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.14), transparent 40%),
         radial-gradient(circle at 85% 90%, rgba(245, 158, 11, 0.12), transparent 40%),
         var(--bg);
       color: var(--text);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 14px;
+      position: relative;
     }
 
+    /* Draggable floating HUD container */
     .hud-wrapper {
-      width: 100%;
-      max-width: 430px;
+      position: fixed;
+      left: 14px;
+      top: 70px;
+      width: calc(100vw - 28px);
+      max-width: 420px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 16px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      padding: 15px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
       backdrop-filter: blur(12px);
+      z-index: 20;
+      user-select: none;
     }
 
     .top-bar {
@@ -55,7 +62,15 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      cursor: grab;
+      touch-action: none;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .top-bar:active {
+      cursor: grabbing;
     }
 
     .brand-tag {
@@ -84,7 +99,7 @@
 
     button {
       border: 1px solid var(--border);
-      background: rgba(30, 41, 59, 0.9);
+      background: rgba(30, 41, 59, 0.92);
       color: var(--text);
       padding: 7px 11px;
       border-radius: 10px;
@@ -104,36 +119,11 @@
       font-weight: 700;
     }
 
-    .referral-strip {
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      border-radius: 14px;
-      padding: 11px 12px;
-      margin-bottom: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .ref-label {
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .ref-code {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--gold);
-      letter-spacing: 1px;
-    }
-
     .signal-card {
-      background: rgba(10, 16, 30, 0.85);
+      background: rgba(10, 16, 30, 0.88);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 15px;
     }
 
     .meta-line {
@@ -197,7 +187,7 @@
     }
 
     .tf-cell {
-      background: rgba(30, 41, 59, 0.65);
+      background: rgba(30, 41, 59, 0.68);
       border: 1px solid rgba(148, 163, 184, 0.15);
       border-radius: 12px;
       padding: 9px 8px;
@@ -218,7 +208,7 @@
 
     .hidden-hud {
       text-align: center;
-      padding: 28px 12px;
+      padding: 24px 12px;
       color: var(--muted);
       font-size: 13px;
     }
@@ -226,7 +216,7 @@
     .admin-box {
       margin-top: 12px;
       border-top: 1px solid var(--border);
-      padding-top: 14px;
+      padding-top: 12px;
       display: none;
     }
 
@@ -238,7 +228,7 @@
       font-size: 12px;
       font-weight: 700;
       color: var(--gold);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       text-transform: uppercase;
       letter-spacing: 0.8px;
     }
@@ -259,11 +249,76 @@
       color: var(--text);
       font-size: 13px;
     }
+
+    /* First-open modal only */
+    .welcome-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+      z-index: 50;
+    }
+
+    .welcome-backdrop.show {
+      display: flex;
+    }
+
+    .welcome-modal {
+      width: 100%;
+      max-width: 380px;
+      background: #0f172a;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .welcome-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .welcome-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    .code-box {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px dashed rgba(245, 158, 11, 0.55);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .code-num {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
   </style>
 </head>
 <body>
-  <div class="hud-wrapper">
-    <div class="top-bar">
+  <div id="hudWrapper" class="hud-wrapper">
+    <div id="dragHandle" class="top-bar" title="Drag to move HUD">
       <div class="brand-tag">
         <span class="pulse-dot"></span>
         <span>SIGNAL HUD</span>
@@ -271,17 +326,6 @@
       <div class="btn-row">
         <button id="toggleHudBtn" onclick="toggleLocalHud()">HIDE</button>
         <button onclick="toggleAdminDrawer()">ADMIN</button>
-      </div>
-    </div>
-
-    <div class="referral-strip">
-      <div>
-        <div class="ref-label">INVITE CODE</div>
-        <div class="ref-code" id="inviteCodeText">584236815616</div>
-      </div>
-      <div class="btn-row">
-        <button onclick="copyInviteCode()">COPY</button>
-        <button class="btn-gold" onclick="openRegister()">REGISTER</button>
       </div>
     </div>
 
@@ -297,7 +341,7 @@
         </div>
         <div class="confidence-box">
           <div class="conf-val" id="confText">--%</div>
-          <div class="conf-sub" id="modeText">MULTI-TF AI</div>
+          <div class="conf-sub" id="modeText">10R · 1H · 1M AI</div>
         </div>
       </div>
 
@@ -318,7 +362,7 @@
     </div>
 
     <div id="hiddenBanner" class="signal-card hidden-hud" style="display: none;">
-      HUD minimized. Tap <strong>SHOW</strong> to restore live signals.
+      HUD minimized. Tap <strong>SHOW</strong> to restore.
     </div>
 
     <div id="adminPanel" class="admin-box">
@@ -341,11 +385,123 @@
     </div>
   </div>
 
+  <!-- Shown only on first open -->
+  <div id="welcomeBackdrop" class="welcome-backdrop">
+    <div class="welcome-modal">
+      <div class="welcome-title">WELCOME TO SIGNAL HUD</div>
+      <div class="welcome-desc">
+        Use invitation code below when registering. This prompt is shown only on initial open.
+      </div>
+      <div class="code-box">
+        <div>
+          <div style="font-size: 10px; color: #94a3b8;">INVITATION CODE</div>
+          <div id="modalInviteCode" class="code-num">584236815616</div>
+        </div>
+        <button onclick="copyInviteCode()">COPY</button>
+      </div>
+      <div class="modal-actions">
+        <button onclick="closeWelcomeModal()">CONTINUE</button>
+        <button class="btn-gold" onclick="openRegisterAndClose()">REGISTER</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const socket = io();
     let currentRegisterUrl = "https://www.tashanwin8.com/#/register?invitationCode=584236815616";
     let hudMinimized = false;
     let adminPin = null;
+
+    // Show register modal only on first open
+    const SEEN_KEY = "signal_hud_first_open_seen_v1";
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!localStorage.getItem(SEEN_KEY)) {
+        document.getElementById("welcomeBackdrop").classList.add("show");
+      }
+      restoreSavedPosition();
+    });
+
+    function closeWelcomeModal() {
+      localStorage.setItem(SEEN_KEY, "1");
+      document.getElementById("welcomeBackdrop").classList.remove("show");
+    }
+
+    function openRegisterAndClose() {
+      localStorage.setItem(SEEN_KEY, "1");
+      document.getElementById("welcomeBackdrop").classList.remove("show");
+      window.open(currentRegisterUrl, "_blank", "noopener,noreferrer");
+    }
+
+    function copyInviteCode() {
+      const code = document.getElementById("modalInviteCode").innerText;
+      navigator.clipboard?.writeText(code);
+    }
+
+    // Drag anywhere across screen using top bar handle
+    const hudEl = document.getElementById("hudWrapper");
+    const dragHandle = document.getElementById("dragHandle");
+    let isDragging = false;
+    let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    function restoreSavedPosition() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("signal_hud_pos_v1") || "null");
+        if (saved && typeof saved.left === "number" && typeof saved.top === "number") {
+          hudEl.style.left = `${saved.left}px`;
+          hudEl.style.top = `${saved.top}px`;
+        }
+      } catch (_) {}
+    }
+
+    function onDragStart(clientX, clientY) {
+      isDragging = true;
+      const rect = hudEl.getBoundingClientRect();
+      startX = clientX;
+      startY = clientY;
+      origLeft = rect.left;
+      origTop = rect.top;
+    }
+
+    function onDragMove(clientX, clientY) {
+      if (!isDragging) return;
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+      const maxX = Math.max(8, window.innerWidth - hudEl.offsetWidth - 8);
+      const maxY = Math.max(8, window.innerHeight - hudEl.offsetHeight - 8);
+      const nextLeft = Math.min(maxX, Math.max(8, origLeft + dx));
+      const nextTop = Math.min(maxY, Math.max(8, origTop + dy));
+      hudEl.style.left = `${nextLeft}px`;
+      hudEl.style.top = `${nextTop}px`;
+    }
+
+    function onDragEnd() {
+      if (!isDragging) return;
+      isDragging = false;
+      const rect = hudEl.getBoundingClientRect();
+      localStorage.setItem("signal_hud_pos_v1", JSON.stringify({ left: rect.left, top: rect.top }));
+    }
+
+    dragHandle.addEventListener("touchstart", (e) => {
+      if (e.target.closest("button")) return;
+      const t = e.touches[0];
+      onDragStart(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (e) => {
+      if (!isDragging) return;
+      const t = e.touches[0];
+      onDragMove(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener("touchend", onDragEnd);
+
+    dragHandle.addEventListener("mousedown", (e) => {
+      if (e.target.closest("button")) return;
+      onDragStart(e.clientX, e.clientY);
+    });
+
+    window.addEventListener("mousemove", (e) => onDragMove(e.clientX, e.clientY));
+    window.addEventListener("mouseup", onDragEnd);
 
     function toggleLocalHud() {
       hudMinimized = !hudMinimized;
@@ -356,15 +512,6 @@
 
     function toggleAdminDrawer() {
       document.getElementById("adminPanel").classList.toggle("open");
-    }
-
-    function copyInviteCode() {
-      const code = document.getElementById("inviteCodeText").innerText;
-      navigator.clipboard?.writeText(code);
-    }
-
-    function openRegister() {
-      window.open(currentRegisterUrl, "_blank", "noopener,noreferrer");
     }
 
     async function unlockAdmin() {
@@ -398,7 +545,7 @@
 
     socket.on("hud:update", (data) => {
       if (data.registerUrl) currentRegisterUrl = data.registerUrl;
-      if (data.inviteCode) document.getElementById("inviteCodeText").innerText = data.inviteCode;
+      if (data.inviteCode) document.getElementById("modalInviteCode").innerText = data.inviteCode;
 
       document.getElementById("periodText").innerText = data.period;
       document.getElementById("timerText").innerText = `${data.secondsLeft}s`;
